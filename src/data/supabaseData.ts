@@ -162,10 +162,24 @@ const toProfile = (r: any): ProfileInfo => ({
 });
 
 // ---------- loader ----------
-const fetchTable = async (table: string, order = 'id') => {
+const fetchTable = async (table: string, orderColumn?: string) => {
   if (!supabase) return [];
-  const { data, error } = await supabase.from(table).select('*').order(order, { ascending: true });
-  if (error) throw error;
+  if (orderColumn) {
+    try {
+      const { data, error } = await supabase
+        .from(table)
+        .select('*')
+        .order(orderColumn, { ascending: true });
+      if (!error && data) return data;
+    } catch (e) {
+      console.warn(`[supabase] order column "${orderColumn}" failed on "${table}", falling back to unordered select`, e);
+    }
+  }
+  const { data, error } = await supabase.from(table).select('*');
+  if (error) {
+    console.warn(`[supabase] fetch error on table "${table}":`, error);
+    return [];
+  }
   return data ?? [];
 };
 
@@ -174,15 +188,15 @@ export async function loadPortfolioData(
 ): Promise<PortfolioData> {
   if (!supabase) {
     console.warn('[supabase] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY belum diset');
-    onProgress?.(100, 'Supabase Client tidak tersedia');
+    onProgress?.(100, 'Sistem Client tidak tersedia');
     return EMPTY_PORTFOLIO;
   }
 
-  onProgress?.(10, 'Inisialisasi koneksi Supabase...');
+  onProgress?.(10, 'Inisialisasi koneksi...');
 
-  const safe = async (table: string, order?: string): Promise<any[]> => {
+  const safe = async (table: string, orderColumn?: string): Promise<any[]> => {
     try { 
-      return await fetchTable(table, order); 
+      return await fetchTable(table, orderColumn); 
     } catch (e) { 
       console.warn(`[supabase] gagal memuat "${table}":`, e); 
       return []; 
@@ -195,7 +209,7 @@ export async function loadPortfolioData(
     safe('profile', 'id'),
   ]);
 
-  onProgress?.(50, 'Mengambil Data Proyek & Galeri Album dari Supabase...');
+  onProgress?.(50, 'Mengambil Data Proyek & Galeri Album...');
   const [projects, gallery] = await Promise.all([
     safe('projects', 'id'),
     safe('gallery_items', 'id'),
@@ -203,17 +217,18 @@ export async function loadPortfolioData(
 
   onProgress?.(75, 'Memuat Pengalaman Kerja & Tech Stack Tiers...');
   const [exps, stack] = await Promise.all([
-    safe('experiences', 'id'),
-    safe('stack_categories', 'id'),
+    safe('experiences', 'sort_order'),
+    safe('stack_categories', 'sort_order'),
   ]);
 
   onProgress?.(90, 'Memuat Data Pendidikan & Link Media Sosial...');
   const [academic, social] = await Promise.all([
     safe('academic', 'id'),
-    safe('social_links', 'id'),
+    safe('social_links', 'sort_order'),
   ]);
 
-  onProgress?.(100, 'Sinkronisasi Data Supabase Selesai!');
+  onProgress?.(100, 'Sinkronisasi Data Selesai!');
+
 
   const setting = (k: string) => settings.find((s: any) => s.key === k)?.value ?? '';
 
