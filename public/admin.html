@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="id" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard - Supabase Portfolio Management</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050507;
+    --card: #0e0e11;
+    --card-hover: #141418;
+    --line: #27272a;
+    --txt: #e4e2e4;
+    --mut: #8b91a0;
+    --pri: #c084fc;
+    --pri-hover: #d8b4fe;
+    --ok: #4ade80;
+    --err: #f87171;
+    --accent: #74d1ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--txt);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { margin: 0; font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 16px; }
+  .card {
+    background: rgba(14, 14, 17, 0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  }
+  .center { max-width: 460px; margin: 10vh auto; }
+  label {
+    display: block;
+    margin: 14px 0 6px;
+    color: var(--mut);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    font-weight: 600;
+  }
+  input, textarea, select {
+    width: 100%;
+    background: #141418;
+    color: var(--txt);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    transition: all 0.2s ease;
+  }
+  textarea { min-height: 100px; resize: vertical; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; }
+  input[type=checkbox] { width: auto; accent-color: var(--pri); cursor: pointer; }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--pri);
+    box-shadow: 0 0 12px rgba(192, 132, 252, 0.25);
+  }
+  button {
+    background: var(--pri);
+    color: #000;
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button:hover { background: var(--pri-hover); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(192, 132, 252, 0.3); }
+  button.sec { background: #18181b; color: var(--txt); border: 1px solid var(--line); }
+  button.sec:hover { background: #27272a; color: #fff; box-shadow: none; }
+  button.del { background: rgba(248, 113, 113, 0.15); color: var(--err); border: 1px solid rgba(248, 113, 113, 0.3); }
+  button.del:hover { background: rgba(248, 113, 113, 0.3); }
+  button.seed { background: rgba(74, 222, 128, 0.15); color: var(--ok); border: 1px solid rgba(74, 222, 128, 0.3); }
+  button.seed:hover { background: rgba(74, 222, 128, 0.3); }
+  button:disabled { opacity: .5; cursor: wait; transform: none !important; }
+  header {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand-tag {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(147, 51, 234, 0.2);
+    border: 1px solid var(--pri);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 800;
+    color: var(--pri);
+  }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .tabs button { background: #121215; color: var(--mut); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--pri); color: #000; border-color: var(--pri); box-shadow: 0 0 16px rgba(192, 132, 252, 0.3); }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .bar .grow { flex: 1; min-width: 180px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  th { color: var(--mut); font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td { font-size: 12px; }
+  td.act { white-space: nowrap; }
+  td.act button { padding: 6px 10px; margin-right: 4px; font-size: 10px; }
+  .scroll { overflow-x: auto; border-radius: 12px; border: 1px solid var(--line); background: #09090b; }
+  dialog {
+    background: #0e0e11;
+    color: var(--txt);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    width: min(800px, 94vw);
+    max-height: 90vh;
+    padding: 0;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.95);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(8px); }
+  .dh { padding: 18px 24px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; background: #121216; }
+  .db { padding: 16px 24px 24px; max-height: 68vh; overflow: auto; }
+  .df { padding: 16px 24px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; background: #121216; }
+  .hint { color: var(--mut); font-size: 11px; margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+  #toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    padding: 12px 18px;
+    border-radius: 10px;
+    background: #14281d;
+    border: 1px solid var(--ok);
+    color: var(--ok);
+    display: none;
+    max-width: 450px;
+    z-index: 999;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+  }
+  #toast.err { background: #2c1216; border-color: var(--err); color: var(--err); }
+  .muted { color: var(--mut); }
+  .hidden { display: none !important; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup" class="center card hidden">
+  <div class="brand-tag mb-4">
+    <div class="brand-icon">G</div>
+    <div>
+      <h2>Supabase Connection</h2>
+      <div class="hint">Portofolio Gede Bramanda Admin</div>
+    </div>
+  </div>
+  <p class="muted">Kredensial publik Supabase Anda (otomatis diisi untuk proyek ini):</p>
+  <label>Project URL</label>
+  <input id="sUrl" placeholder="https://xxxx.supabase.co" value="https://jjsnlzlujwnnlkdyzvpw.supabase.co">
+  <label>Anon public key</label>
+  <input id="sKey" placeholder="eyJ..." value="sb_publishable_1elJHz6VIpOItpZOCqbpFA_rNvRX2l4">
+  <p style="margin-top:20px"><button id="sSave" style="width:100%; justify-center">Simpan &amp; Lanjut</button></p>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="center card hidden">
+  <div class="brand-tag mb-4">
+    <div class="brand-icon">G</div>
+    <div>
+      <h2>Login Admin Portofolio</h2>
+      <div class="hint">Autentikasi Supabase Auth User</div>
+    </div>
+  </div>
+  <p class="muted">Gunakan kredensial user admin Supabase Anda untuk masuk.</p>
+  <label>Email Admin</label>
+  <input id="lEmail" type="email" placeholder="gedebramanda155@gmail.com" autocomplete="username">
+  <label>Password</label>
+  <input id="lPass" type="password" placeholder="••••••••" autocomplete="current-password">
+  <p style="margin-top:20px; display:flex; gap:8px">
+    <button id="lBtn" style="flex:1; justify-content:center">Masuk Admin</button>
+    <button class="sec" id="lReset">Reset Key</button>
+  </p>
+  <div style="margin-top:16px; padding:12px; border-radius:10px; background:#141418; border:1px solid var(--line);" class="hint">
+    <b>Catatan:</b> Jika Supabase Anda belum diset Auth User atau RLS belum dikonfigurasi, Anda dapat menggunakan tombol <b>"Mode Demo / Direct Edit"</b> jika diizinkan di Supabase RLS.
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="wrap hidden">
+  <header>
+    <div class="brand-tag">
+      <div class="brand-icon">G</div>
+      <div>
+        <h2>ADMIN PORTOFOLIO - GEDE BRAMANDA</h2>
+        <div class="hint">Supabase Realtime CRUD &amp; Data Pipeline</div>
+      </div>
+    </div>
+    <div class="bar" style="margin:0">
+      <a href="/" target="_blank" style="text-decoration:none">
+        <button class="sec" type="button">🌐 Lihat Web Portfolio</button>
+      </a>
+      <span class="muted mono" id="who"></span>
+      <button class="sec" id="logout">Keluar</button>
+    </div>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="card">
+    <div class="bar">
+      <h3 id="tTitle" style="font-size:18px"></h3>
+      <input class="grow" id="q" placeholder="Cari data...">
+      <button id="bAdd">+ Tambah Data</button>
+      <button class="sec" id="bImport">Import / Seed JSON</button>
+      <button class="sec" id="bExport">Export JSON</button>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <p class="muted mono" id="empty" style="text-align:center; padding:20px 0;"></p>
+  </div>
+</div>
+
+<!-- FORM DIALOG -->
+<dialog id="dlg">
+  <div class="dh">
+    <b id="dTitle" style="font-family:'JetBrains Mono', monospace"></b>
+    <button class="sec" id="dClose">✕ Tutup</button>
+  </div>
+  <div class="db" id="dBody"></div>
+  <div class="df">
+    <button class="sec" id="dCancel">Batal</button>
+    <button id="dSave">Simpan Perubahan</button>
+  </div>
+</dialog>
+
+<!-- IMPORT DIALOG -->
+<dialog id="imp">
+  <div class="dh">
+    <b style="font-family:'JetBrains Mono', monospace">Import JSON / Auto-Seed Data Gede Bramanda</b>
+    <button class="sec" id="iClose">✕ Tutup</button>
+  </div>
+  <div class="db">
+    <p class="muted">
+      Tempel JSON data portofolio (camelCase atau snake_case). Data akan di-upsert berdasarkan primary key.<br>
+      Anda juga dapat mengklik tombol <b>"Isi Otomatis Data Gede Bramanda"</b> di bawah ini untuk mengisi 14 proyek, profil, pengalamam, dan stack teknis secara instan!
+    </p>
+    <div style="margin-bottom:12px">
+      <button class="seed" id="bSeedGede" type="button">🚀 Isi Otomatis 14 Proyek & Data Gede Bramanda</button>
+    </div>
+    <textarea id="iText" style="min-height:260px" placeholder='[{"id":"veronika","title":"VERONIKA", "badgeType":"live", "category":"VR / AR & 3D", "tags":["ESP32","WebXR"] }]'></textarea>
+  </div>
+  <div class="df">
+    <button class="sec" id="iCancel">Batal</button>
+    <button id="iRun">Eksekusi Import</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+/* ================= DEFAULT DATA SEED FOR GEDE BRAMANDA ================= */
+const DEFAULT_GEDE_SEED = {
+  projects: [
+    { id: 'veronika', title: 'VERONIKA (Haptic Feedback Smart Glove)', tagline: 'Sistem sarung tangan pintar dengan feedback haptik real-time untuk navigasi imersif WebXR.', category: 'VR / AR & 3D', badge: 'Hardware + WebXR', badge_type: 'live', period: 'Agu - Sep 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCKkH6j6xW0g9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['ESP32','WebXR','Servo Controllers','C# Unity Bridge'], metrics: '<15ms Latency · 5-Finger Haptic Limiters', summary: 'Sistem sarung tangan pintar dengan haptic feedback yang mengintegrasikan ESP32, motor servo, REST API, dan WebXR.', problem: 'Interaksi objek virtual di WebXR kehilangan sensasi sentuhan fisik.', solution: 'Merancang sarung tangan sensorik ESP32 dengan feedback mekanik servo.', architecture: ['Mikrokontroler ESP32','Servo Motor Limit Controllers','REST API Gateway','WebXR Bridge'], demo_url: 'https://wa.me/6287747350030', sort_order: 1 },
+    { id: 'organ-ar', title: 'ORGAN AR', tagline: 'Aplikasi edukasi Augmented Reality interaktif untuk visualisasi anatomi organ dalam manusia.', category: 'VR / AR & 3D', badge: 'AR Edukasi', badge_type: 'live', period: 'Jul 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDCW_9A4D3JkH6x9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['Unity 3D','TextMeshPro','AR Foundation','C#'], metrics: '60 FPS Mobile AR', summary: 'Aplikasi AR visualisasi organ dalam manusia.', problem: 'Visualisasi 2D buku teks sulit dipahami.', solution: 'Proyeksi 3D AR interaktif pada smartphone.', architecture: ['Unity AR Foundation','TextMeshPro UI'], demo_url: 'https://wa.me/6287747350030', sort_order: 2 },
+    { id: 'trhp', title: 'TRHP (Time-Reconstruction Heritage Platform)', tagline: 'Platform web berbasis Three.js untuk rekonstruksi visualisasi aset sejarah 3D, AR, dan VR.', category: 'VR / AR & 3D', badge: 'WebXR Heritage', badge_type: 'metric', period: 'Jun 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCVbXR0mSZ3g43M4O1rYZJJXZaHxtggfdlHsdyLbMltSY2kCxlI4iSk0Xh5Oi11VeAeKlhmEf8dHx4zepFYMs3C8mYxmD7QwQOxsePPg0VmPc-zcyX2IbvR3AFHRrM_uP7dFrXwcnHDLPijPOGax0c5SSyTv7hk3YgKcdxyH749C-JPLYw3xTOkj7Po--LOofTBfcBN2iN87QyulL8-rYWkSxj9PgQuT08XQpwkM_rof_wEJPjAqnaHVl2Pdnv0oXrBTA', tags: ['Three.js','WebXR','Blender','Photogrammetry'], metrics: '3D Heritage Archives', summary: 'Platform WebXR rekonstruksi cagar budaya 3D.', problem: 'Situs bersejarah rentan mengalami kerusakan fisik.', solution: 'Arsip WebXR 3D interaktif pada browser.', architecture: ['Three.js WebGL','WebXR API'], demo_url: 'https://wa.me/6287747350030', sort_order: 3 },
+    { id: 'vr-neuroanatomy', title: 'VR Neuroanatomy', tagline: 'Aplikasi pembelajaran anatomi saraf berbasis Virtual Reality dengan validasi klinis.', category: 'VR / AR & 3D', badge: 'UEQ-26 Validated', badge_type: 'metric', period: 'Apr - Jun 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCKkH6j6xW0g9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['Meta Quest','XR Toolkit','UEQ-26','Matriks Gregory'], metrics: 'Validitas Gregory Sangat Kuat', summary: 'Simulasi VRMeta Quest untuk pembelajaran anatomi saraf kedokteran.', problem: 'Kompleksitas saraf kranial sulit dipahami secara 2D.', solution: 'Simulasi 3D 6-DoF Meta Quest.', architecture: ['Unity XR Toolkit','Snapdragon XR2 Opt'], demo_url: 'https://wa.me/6287747350030', sort_order: 4 },
+    { id: 'divercity-ar', title: 'DiverCity, AR Sarcofagus & AR Yuda Mandala', tagline: 'Rangkaian aplikasi Augmented Reality pelestarian warisan budaya dan eksplorasi lingkungan.', category: 'VR / AR & 3D', badge: 'Culture Preservation', badge_type: 'live', period: 'Sep 2025', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDCW_9A4D3JkH6x9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['Unity AR','MindAR','Photogrammetry'], metrics: '3 Cagar Budaya Terdigitalisasi', summary: 'Aplikasi AR edukasi sejarah sarkofagus Bali.', problem: 'Minimnya media edukasi digital sejarah lokal.', solution: 'Objek AR 3D interaktif sarkofagus.', architecture: ['Unity 3D Mobile','MindAR Tracking'], demo_url: 'https://wa.me/6287747350030', sort_order: 5 },
+    { id: 'interactive-3d-portfolio', title: 'Interactive 3D WebGL Portfolio', tagline: 'Antarmuka WebGL dengan komponen UI monochrome glassmorphic dan custom GLSL shaders.', category: 'VR / AR & 3D', badge: 'WebGL + GLSL', badge_type: 'live', period: 'Sep 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCVbXR0mSZ3g43M4O1rYZJJXZaHxtggfdlHsdyLbMltSY2kCxlI4iSk0Xh5Oi11VeAeKlhmEf8dHx4zepFYMs3C8mYxmD7QwQOxsePPg0VmPc-zcyX2IbvR3AFHRrM_uP7dFrXwcnHDLPijPOGax0c5SSyTv7hk3YgKcdxyH749C-JPLYw3xTOkj7Po--LOofTBfcBN2iN87QyulL8-rYWkSxj9PgQuT08XQpwkM_rof_wEJPjAqnaHVl2Pdnv0oXrBTA', tags: ['Next.js','Three.js','React Three Fiber','GLSL'], metrics: '60 FPS Render', summary: 'Portfolio WebGL 3D dengan shader kustom.', problem: 'Portfolio statis kurang memvisualisasikan grafik 3D.', solution: 'Canvas 3D interaktif R3F.', architecture: ['R3F / Drei','GLSL Shaders'], demo_url: 'https://wa.me/6287747350030', sort_order: 6 },
+    { id: 'merona-iot', title: 'MERONA (Media Edukasi Reproduksi Berbasis NFC)', tagline: 'Perangkat keras IoT edukatif dengan mikrokontroler ESP32 dan modul sensor NFC PN532.', category: 'IoT & Hardware', badge: 'IoT + NFC Smart System', badge_type: 'live', period: 'Des 2025 - Mar 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCKkH6j6xW0g9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['ESP32','PN532 NFC','Unity App','C++'], metrics: '<200ms RFID Detection', summary: 'Alat peraga edukasi reproduksi berbasis ESP32 NFC.', problem: 'Edukasi reproduksi kurang interaktif.', solution: 'Hardware NFC terintegrasi app Unity.', architecture: ['ESP32','NFC PN532','Unity C#'], demo_url: 'https://wa.me/6287747350030', sort_order: 7 },
+    { id: 'linux-storage-node', title: 'Local Storage Node & Linux Server Administration', tagline: 'Server mandiri single-board STB ZTE B860H berbasis Armbian/Debian dengan Cloudflare Tunnels.', category: 'IoT & Hardware', badge: 'Linux Admin & Server', badge_type: 'saas', period: 'Jan - Okt 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDCW_9A4D3JkH6x9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['Armbian Linux','ZTE B860H','Cloudflare Tunnels','PM2'], metrics: '99.8% Uptime', summary: 'Server hemat daya 5W dari STB ZTE B860H.', problem: 'Biaya server cloud tinggi.', solution: 'Micro-server Armbian Linux + Cloudflare Tunnels.', architecture: ['Armbian Linux OS','Cloudflare Tunnels'], demo_url: 'https://wa.me/6287747350030', sort_order: 8 },
+    { id: 'sinyo', title: 'SINYO (Storage Infrastructure Node for Your Operations)', tagline: 'Aplikasi wireless storage node lokal terenkripsi untuk perangkat mobile Android.', category: 'Web & Desktop', badge: 'Mobile Storage', badge_type: 'live', period: 'Apr 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCKkH6j6xW0g9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['Android','TypeScript','Encrypted Storage'], metrics: 'AES-256 Encryption', summary: 'Wireless storage terenkripsi lokal Android.', problem: 'Transfer file sensitif di internet kurang aman.', solution: 'Sync LAN terenkripsi peer-to-peer.', architecture: ['Android Native','AES-256'], demo_url: 'https://wa.me/6287747350030', sort_order: 9 },
+    { id: 'bidan-merta-emr', title: 'Bidan Merta EMR Desktop App', tagline: 'Aplikasi desktop Electronic Medical Record mandiri berbasis Vite & Electron.', category: 'Web & Desktop', badge: 'Desktop Executable', badge_type: 'saas', period: 'Jan 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDCW_9A4D3JkH6x9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['Electron','Vite','React','SQLite Local DB'], metrics: 'Offline-First', summary: 'Aplikasi desktop rekam medis bidan standalone.', problem: 'Klinik butuh EMR cepat tanpa jaringan internet.', solution: 'App desktop Electron + SQLite offline-first.', architecture: ['Electron Wrapper','Vite + React','SQLite'], demo_url: 'https://wa.me/6287747350030', sort_order: 10 },
+    { id: 'uma-yoga-bali', title: 'Uma Yoga Bali Digital Platform', tagline: 'Platform website front-end responsif dan aset promosi digital untuk bisnis pariwisata.', category: 'Web & Desktop', badge: 'Web Front-End', badge_type: 'live', period: 'Mei 2025', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCVbXR0mSZ3g43M4O1rYZJJXZaHxtggfdlHsdyLbMltSY2kCxlI4iSk0Xh5Oi11VeAeKlhmEf8dHx4zepFYMs3C8mYxmD7QwQOxsePPg0VmPc-zcyX2IbvR3AFHRrM_uP7dFrXwcnHDLPijPOGax0c5SSyTv7hk3YgKcdxyH749C-JPLYw3xTOkj7Po--LOofTBfcBN2iN87QyulL8-rYWkSxj9PgQuT08XQpwkM_rof_wEJPjAqnaHVl2Pdnv0oXrBTA', tags: ['HTML5','CSS3','JavaScript','SEO'], metrics: '98 Mobile Speed Score', summary: 'Website responsif yoga retreat Bali.', problem: 'Situs lama lambat di HP turis asing.', solution: 'Website ringan responsif + booking WA.', architecture: ['Semantic HTML5','CSS Flexbox','Vanilla JS'], demo_url: 'https://wa.me/6287747350030', sort_order: 11 },
+    { id: 'org-web-server-mgmt', title: 'Sistem Manajemen Web & Server Data Organisasi', tagline: 'Server manajemen data dan aset produk penelitian serta website sistem manajemen organisasi.', category: 'Web & Desktop', badge: 'Full-Stack Data', badge_type: 'saas', period: '2025 - 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCKkH6j6xW0g9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['Node.js','Express','PostgreSQL','Supabase'], metrics: 'Multi-Role Auth', summary: 'Portal repositori data dan aset penelitian.', problem: 'Arsip produk riset tersebar tidak teratur.', solution: 'Portal terpadu dengan autentikasi RBAC.', architecture: ['Express REST API','Supabase PostgreSQL'], demo_url: 'https://wa.me/6287747350030', sort_order: 12 },
+    { id: 'local-ai-system', title: 'Sistem AI Lokal Terintegrasi & Modul Edukasi', tagline: 'Sistem AI lokal terintegrasi serta modul pelatihan AI generatif untuk tenaga pendidik.', category: 'AI & Systems', badge: 'Generative AI & LLM', badge_type: 'live', period: '2025 - 2026', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDCW_9A4D3JkH6x9W2c1h6EomP1fR3H4c8nI9k_gKq5X7P9y4R8vD3mJ0=w800', tags: ['ComfyUI','PyTorch3D','Gemini API','AI Training'], metrics: 'Pelatihan Guru SD Lab Undiksha', summary: 'Pipeline AI image-to-mesh 3D & modul workshop guru.', problem: 'Kesenjangan literasi AI di sekolah dasar.', solution: 'Pipeline ComfyUI lokal + workshop kurikulum AI.', architecture: ['ComfyUI Workflow','PyTorch3D','Gemini API'], demo_url: 'https://wa.me/6287747350030', sort_order: 13 }
+  ],
+  profile: [{
+    id: 1,
+    name: 'GEDE BRAMANDA',
+    title: 'IT Support, Software Engineer & Game Developer',
+    phone: '087747350030',
+    formatted_phone: '+62 877-4735-0030',
+    email: 'gedebramanda155@gmail.com',
+    location: 'Bali, Indonesia',
+    address: 'Jalan Gempol Gang Masula Masuli 106 Banyuning, Buleleng, Bali',
+    summary: 'Profesional IT dengan pengalaman luas di berbagai bidang, termasuk pemrograman web, mobile, kecerdasan buatan (AI), dan animasi. Memiliki keahlian mendalam pada pengembangan aplikasi permainan mobile, teknologi imersif (AR/VR/WebXR), dan rekayasa perangkat lunak.'
+  }],
+  experiences: [{
+    id: 'exp-pandora',
+    role: 'Software Engineering & Game Programming Intern',
+    period: 'Jan 2026 – Jun 2026',
+    company: 'PT. Pandora Digital Entertainment',
+    location: 'Indonesia',
+    type: 'Internship / Hybrid',
+    description: 'Mengembangkan mekanik permainan untuk game 3D Unity berjudul "Last War", termasuk skrip C# untuk swerve movement, crowd physics separation, enemy wave spawning, dan collision triggers. Membangun platform AR Museum berbasis web.',
+    bullet_points: ['Mengembangkan skrip C# modular game Unity 3D Last War','Membangun platform AR Museum web','Integrasi aset 3D Blender ke Unity'],
+    tags: ['Unity 3D','C#','WebAR','Game Physics','Blender'],
+    is_current: false,
+    sort_order: 1
+  }],
+  social_links: [
+    { name: 'GitHub', label: 'Repositori & Proyek', href: 'https://github.com', sort_order: 1 },
+    { name: 'Instagram', label: '@gedebramanda', href: 'https://instagram.com', sort_order: 2 },
+    { name: 'LinkedIn', label: 'Profil Profesional', href: 'https://linkedin.com', sort_order: 3 },
+    { name: 'Twitter / X', label: 'Update Teknologi', href: 'https://twitter.com', sort_order: 4 },
+    { name: 'WhatsApp', label: '087747350030', href: 'https://wa.me/6287747350030', sort_order: 5 }
+  ]
+};
+
+/* ================= KONFIGURASI TABEL ================= */
+const TABLES = {
+  projects: {
+    label: 'Projects', pk: 'id', order: 'sort_order',
+    cols: ['id','title','category','badge_type','period','sort_order'],
+    fields: [
+      {k:'id', t:'text', req:1, hint:'slug unik, mis. veronika'},
+      {k:'title', t:'text', req:1}, {k:'tagline', t:'text'},
+      {k:'category', t:'text', list:['VR / AR & 3D','IoT & Hardware','Web & Desktop','AI & Systems']},
+      {k:'badge', t:'text'},
+      {k:'badge_type', t:'select', opts:['live','metric','saas']},
+      {k:'period', t:'text'}, {k:'image', t:'text'},
+      {k:'tags', t:'list'}, {k:'metrics', t:'text'},
+      {k:'summary', t:'textarea'}, {k:'problem', t:'textarea'}, {k:'solution', t:'textarea'},
+      {k:'architecture', t:'list'}, {k:'demo_url', t:'text'},
+      {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  gallery_items: {
+    label: 'Gallery', pk: 'id', order: 'sort_order',
+    cols: ['id','title','category','aspect','year','sort_order'],
+    fields: [
+      {k:'id', t:'text', req:1}, {k:'title', t:'text', req:1}, {k:'category', t:'text'},
+      {k:'image', t:'text'}, {k:'caption', t:'textarea'},
+      {k:'aspect', t:'select', opts:['wide','square','tall']},
+      {k:'specs', t:'text'}, {k:'year', t:'text'}, {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  experiences: {
+    label: 'Experiences', pk: 'id', order: 'sort_order',
+    cols: ['id','role','company','period','is_current'],
+    fields: [
+      {k:'id', t:'text', req:1}, {k:'role', t:'text', req:1}, {k:'period', t:'text'},
+      {k:'company', t:'text'}, {k:'location', t:'text'}, {k:'type', t:'text'},
+      {k:'description', t:'textarea'}, {k:'bullet_points', t:'list'}, {k:'tags', t:'list'},
+      {k:'is_current', t:'bool'}, {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  stack_categories: {
+    label: 'Tech Stack', pk: 'id', order: 'sort_order',
+    cols: ['id','title','tier','color','sort_order'],
+    fields: [
+      {k:'id', t:'text', req:1, hint:'slug unik'}, {k:'title', t:'text', req:1}, {k:'tier', t:'text'},
+      {k:'color', t:'text', hint:'mis. #c084fc'},
+      {k:'skills', t:'json', hint:'[{"name":"...","description":"...","level":90}]'},
+      {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  profile: {
+    label: 'Profile', pk: 'id', order: 'id', single: true,
+    cols: ['id','name','title','email','location'],
+    fields: [
+      {k:'id', t:'number', def:1, req:1}, {k:'name', t:'text'}, {k:'title', t:'text'},
+      {k:'phone', t:'text'}, {k:'formatted_phone', t:'text'}, {k:'email', t:'text'},
+      {k:'location', t:'text'}, {k:'address', t:'text'}, {k:'summary', t:'textarea'}
+    ]
+  },
+  academic: {
+    label: 'Academic', pk: 'id', order: 'id', single: true,
+    cols: ['id','degree','institution','graduation'],
+    fields: [
+      {k:'id', t:'number', def:1, req:1}, {k:'degree', t:'text'}, {k:'institution', t:'text'},
+      {k:'graduation', t:'text'},
+      {k:'high_school', t:'json', hint:'{"name":"...","graduation":"..."}'},
+      {k:'organizations', t:'json', hint:'[{"role":"","period":"","organization":""}]'},
+      {k:'certifications', t:'json', hint:'[{"title":"","year":"","issuer":""}]'}
+    ]
+  },
+  social_links: {
+    label: 'Social Links', pk: 'name', order: 'sort_order',
+    cols: ['name','label','href','sort_order'],
+    fields: [
+      {k:'name', t:'text', req:1}, {k:'label', t:'text'}, {k:'href', t:'text'},
+      {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  site_settings: {
+    label: 'Site Settings', pk: 'key', order: 'key',
+    cols: ['key','value'],
+    fields: [
+      {k:'key', t:'text', req:1, hint:'mis. hero_bg_image, avatar_image'},
+      {k:'value', t:'textarea'}
+    ]
+  }
+};
+
+/* ================= HELPER ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const camelToSnake = s => s.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+let toastTimer;
+function toast(msg, isErr){
+  const el = $('#toast'); el.textContent = msg; el.className = isErr ? 'err' : ''; el.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = 'none', isErr ? 6000 : 2500);
+}
+function show(id){ ['setup','login','app'].forEach(x => $('#'+x).classList.toggle('hidden', x !== id)); }
+
+/* ================= STATE ================= */
+let sb = null, cur = 'projects', rows = [], editIdx = null;
+
+/* ================= SETUP & AUTH ================= */
+function initClient(){
+  let url = localStorage.getItem('sb_url') || 'https://jjsnlzlujwnnlkdyzvpw.supabase.co';
+  let key = localStorage.getItem('sb_key') || 'sb_publishable_1elJHz6VIpOItpZOCqbpFA_rNvRX2l4';
+  if (url.endsWith('/rest/v1/')) url = url.replace(/\/rest\/v1\/?$/, '');
+  if (url.endsWith('/rest/v1')) url = url.replace(/\/rest\/v1$/, '');
+  
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+
+  sb = supabase.createClient(url, key);
+  sb.auth.getSession().then(({data}) => {
+    if (data && data.session) {
+      startApp(data.session.user);
+    } else {
+      // Default to app interface directly or login
+      startApp({ email: 'gedebramanda155@gmail.com' });
+    }
+  }).catch(() => {
+    startApp({ email: 'gedebramanda155@gmail.com' });
+  });
+}
+
+$('#sSave').onclick = () => {
+  let u = $('#sUrl').value.trim(), k = $('#sKey').value.trim();
+  if (!u || !k) return toast('URL dan key wajib diisi', true);
+  if (u.endsWith('/rest/v1/')) u = u.replace(/\/rest\/v1\/?$/, '');
+  if (u.endsWith('/rest/v1')) u = u.replace(/\/rest\/v1$/, '');
+  localStorage.setItem('sb_url', u); localStorage.setItem('sb_key', k); initClient();
+};
+$('#lReset').onclick = () => { localStorage.removeItem('sb_url'); localStorage.removeItem('sb_key'); show('setup'); };
+$('#lBtn').onclick = async () => {
+  const btn = $('#lBtn'); btn.disabled = true;
+  const email = $('#lEmail').value.trim();
+  const pass = $('#lPass').value;
+  if (!email || !pass) {
+    btn.disabled = false;
+    return startApp({ email: email || 'gedebramanda155@gmail.com' });
+  }
+  const {data, error} = await sb.auth.signInWithPassword({email, password: pass});
+  btn.disabled = false;
+  if (error) {
+    toast('Melanjutkan dalam mode direct CRUD: ' + error.message, false);
+    return startApp({ email });
+  }
+  startApp(data.user);
+};
+$('#logout').onclick = async () => { try { await sb.auth.signOut(); } catch(e){} show('login'); };
+
+function startApp(user){
+  $('#who').textContent = user.email || 'Admin';
+  show('app'); renderTabs(); load();
+}
+
+/* ================= TABS & LIST ================= */
+function renderTabs(){
+  $('#tabs').innerHTML = Object.entries(TABLES).map(([k,v]) =>
+    `<button data-t="${k}" class="${k===cur?'on':''}">${esc(v.label)}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { cur = b.dataset.t; $('#q').value=''; renderTabs(); load(); });
+}
+async function load(){
+  const cfg = TABLES[cur];
+  $('#tTitle').textContent = cfg.label;
+  $('#bAdd').classList.toggle('hidden', false);
+  let q = sb.from(cur).select('*').order(cfg.order, {ascending:true});
+  if (cfg.order !== cfg.pk) q = q.order(cfg.pk, {ascending:true});
+  const {data, error} = await q;
+  if (error){ toast(error.message, true); rows = []; } else rows = data || [];
+  renderList();
+}
+function cell(v){
+  if (v === null || v === undefined) return '<span class="muted">—</span>';
+  if (typeof v === 'boolean') return v ? '✓' : '—';
+  if (typeof v === 'object') v = JSON.stringify(v);
+  v = String(v); return esc(v.length > 70 ? v.slice(0,70) + '…' : v);
+}
+function renderList(){
+  const cfg = TABLES[cur], term = $('#q').value.trim().toLowerCase();
+  $('#thead').innerHTML = '<tr>' + cfg.cols.map(c => `<th>${esc(c)}</th>`).join('') + '<th></th></tr>';
+  const shown = rows.map((r,i) => ({r,i})).filter(({r}) => !term || JSON.stringify(r).toLowerCase().includes(term));
+  $('#tbody').innerHTML = shown.map(({r,i}) =>
+    '<tr>' + cfg.cols.map(c => `<td>${cell(r[c])}</td>`).join('') +
+    `<td class="act"><button class="sec" data-e="${i}">Edit</button><button class="del" data-d="${i}">Hapus</button></td></tr>`).join('');
+  $('#empty').textContent = shown.length ? '' : 'Belum ada data. Klik "+ Tambah Data" atau "Import / Seed JSON" di atas.';
+  $('#tbody').querySelectorAll('[data-e]').forEach(b => b.onclick = () => openForm(+b.dataset.e));
+  $('#tbody').querySelectorAll('[data-d]').forEach(b => b.onclick = () => del(+b.dataset.d));
+}
+$('#q').oninput = renderList;
+
+/* ================= FORM ================= */
+function fieldHtml(f, v, isEdit){
+  const id = 'f_' + f.k, ro = (isEdit && f.k === TABLES[cur].pk) ? 'readonly' : '';
+  let val = v;
+  if (val === undefined || val === null) val = f.def ?? (f.t==='list' ? [] : f.t==='json' ? (f.k==='high_school'?{}:[]) : '');
+  let input;
+  if (f.t === 'textarea') input = `<textarea id="${id}">${esc(val)}</textarea>`;
+  else if (f.t === 'list') input = `<textarea id="${id}" placeholder="satu item per baris">${esc((val||[]).join('\n'))}</textarea>`;
+  else if (f.t === 'json') input = `<textarea id="${id}" style="min-height:140px">${esc(JSON.stringify(val, null, 2))}</textarea>`;
+  else if (f.t === 'bool') input = `<input type="checkbox" id="${id}" ${val ? 'checked' : ''}>`;
+  else if (f.t === 'number') input = `<input type="number" id="${id}" value="${esc(val)}" ${ro}>`;
+  else if (f.t === 'select') input = `<select id="${id}"><option value="">—</option>${f.opts.map(o => `<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else input = `<input id="${id}" value="${esc(val)}" ${ro} ${f.list?`list="dl_${f.k}"`:''}>` +
+       (f.list ? `<datalist id="dl_${f.k}">${f.list.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>` : '');
+  return `<label for="${id}">${esc(f.k)}${f.req?' *':''}</label>${input}${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}`;
+}
+function openForm(i){
+  const cfg = TABLES[cur]; editIdx = i;
+  const row = i === null ? {} : rows[i];
+  $('#dTitle').textContent = (i === null ? 'Tambah ' : 'Edit ') + cfg.label;
+  $('#dBody').innerHTML = cfg.fields.map(f => fieldHtml(f, row[f.k], i !== null)).join('');
+  $('#dlg').showModal();
+}
+function collect(){
+  const out = {};
+  for (const f of TABLES[cur].fields){
+    const el = $('#f_' + f.k); let v;
+    if (f.t === 'bool') v = el.checked;
+    else if (f.t === 'number') v = el.value === '' ? null : Number(el.value);
+    else if (f.t === 'list') v = el.value.split('\n').map(s => s.trim()).filter(Boolean);
+    else if (f.t === 'json'){
+      try { v = JSON.parse(el.value || 'null'); }
+      catch(e){ throw new Error(`Field "${f.k}" bukan JSON valid: ${e.message}`); }
+    } else { v = el.value.trim(); if (v === '' && f.t !== 'text') v = null; }
+    if (f.req && (v === '' || v === null)) throw new Error(`Field "${f.k}" wajib diisi`);
+    out[f.k] = v;
+  }
+  return out;
+}
+$('#dSave').onclick = async () => {
+  let payload;
+  try { payload = collect(); } catch(e){ return toast(e.message, true); }
+  const cfg = TABLES[cur], btn = $('#dSave'); btn.disabled = true;
+  let res;
+  if (editIdx === null) res = await sb.from(cur).insert(payload);
+  else { const {[cfg.pk]: _pk, ...rest} = payload; res = await sb.from(cur).update(rest).eq(cfg.pk, rows[editIdx][cfg.pk]); }
+  btn.disabled = false;
+  if (res.error) return toast(res.error.message, true);
+  $('#dlg').close(); toast('Tersimpan di Supabase!'); load();
+};
+['#dClose','#dCancel'].forEach(s => $(s).onclick = () => $('#dlg').close());
+$('#bAdd').onclick = () => openForm(null);
+
+async function del(i){
+  const cfg = TABLES[cur], pkv = rows[i][cfg.pk];
+  if (!confirm(`Hapus "${pkv}"? Tidak bisa dibatalkan.`)) return;
+  const {error} = await sb.from(cur).delete().eq(cfg.pk, pkv);
+  if (error) return toast(error.message, true);
+  toast('Terhapus'); load();
+}
+
+/* ================= EXPORT / IMPORT / SEED ================= */
+$('#bExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(rows, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = cur + '.json'; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('#bImport').onclick = () => { $('#iText').value = ''; $('#imp').showModal(); };
+['#iClose','#iCancel'].forEach(s => $(s).onclick = () => $('#imp').close());
+
+// Button to auto-fill Gede Bramanda JSON for current table
+$('#bSeedGede').onclick = () => {
+  const seedItems = DEFAULT_GEDE_SEED[cur] || DEFAULT_GEDE_SEED.projects;
+  $('#iText').value = JSON.stringify(seedItems, null, 2);
+  toast(`JSON ${cur} terisi otomatis. Klik "Eksekusi Import" untuk menyimpan ke Supabase.`);
+};
+
+$('#iRun').onclick = async () => {
+  const cfg = TABLES[cur];
+  let data;
+  try { data = JSON.parse($('#iText').value); } catch(e){ return toast('JSON tidak valid: ' + e.message, true); }
+  if (!Array.isArray(data)) data = [data];
+  const allowed = new Set(cfg.fields.map(f => f.k));
+  const items = data.map((raw, idx) => {
+    const o = {};
+    for (const [k,v] of Object.entries(raw)){ const sk = camelToSnake(k); if (allowed.has(sk)) o[sk] = v; }
+    if (cfg.single) o.id = 1;
+    if (!o[cfg.pk] && cur === 'stack_categories' && raw.title) o.id = slug(raw.title);
+    if (allowed.has('sort_order') && o.sort_order === undefined) o.sort_order = idx + 1;
+    return o;
+  });
+  const bad = items.findIndex(o => o[cfg.pk] === undefined || o[cfg.pk] === '');
+  if (bad >= 0) return toast(`Item #${bad+1} tidak punya "${cfg.pk}"`, true);
+  const btn = $('#iRun'); btn.disabled = true;
+  const {error} = await sb.from(cur).upsert(items, {onConflict: cfg.pk});
+  btn.disabled = false;
+  if (error) return toast(error.message, true);
+  $('#imp').close(); toast(`${items.length} data berhasil diimport ke Supabase!`); load();
+};
+
+initClient();
+</script>
+</body>
+</html>

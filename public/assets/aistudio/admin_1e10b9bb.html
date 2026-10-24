@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Portfolio - Supabase CRUD</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--bg:#0b0d12;--card:#141823;--line:#252b3a;--txt:#e6e9f2;--mut:#8b93a7;--pri:#74d1ff;--ok:#4ade80;--err:#f87171}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+  h1,h2{margin:0}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+  .center{max-width:420px;margin:12vh auto}
+  label{display:block;margin:12px 0 4px;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  input,textarea,select{width:100%;background:#0e121b;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit}
+  textarea{min-height:90px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  input[type=checkbox]{width:auto}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--pri);outline-offset:-1px}
+  button{background:var(--pri);color:#04202e;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+  button.sec{background:#222a3b;color:var(--txt)}
+  button.del{background:#3a1d22;color:var(--err)}
+  button:disabled{opacity:.5;cursor:wait}
+  header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .tabs button{background:#1a2030;color:var(--mut)}
+  .tabs button.on{background:var(--pri);color:#04202e}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .bar .grow{flex:1;min-width:160px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+  th{color:var(--mut);font-size:12px;text-transform:uppercase}
+  td.act{white-space:nowrap}
+  td.act button{padding:5px 10px;margin-right:4px}
+  .scroll{overflow-x:auto}
+  dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:12px;width:min(760px,94vw);max-height:90vh;padding:0}
+  dialog::backdrop{background:rgba(0,0,0,.65)}
+  .dh{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .db{padding:4px 20px 20px;max-height:68vh;overflow:auto}
+  .df{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+  .hint{color:var(--mut);font-size:12px;margin-top:4px}
+  #toast{position:fixed;right:16px;bottom:16px;padding:10px 14px;border-radius:8px;background:#1d2a22;color:var(--ok);display:none;max-width:420px;z-index:99}
+  #toast.err{background:#3a1d22;color:var(--err)}
+  .muted{color:var(--mut)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup" class="center card hidden">
+  <h2>Hubungkan Supabase</h2>
+  <p class="muted">Ambil di Supabase &gt; Project Settings &gt; API. Gunakan <b>anon public key</b> (bukan service_role).</p>
+  <label>Project URL</label><input id="sUrl" placeholder="https://xxxx.supabase.co">
+  <label>Anon public key</label><input id="sKey" placeholder="eyJ...">
+  <p><button id="sSave">Simpan &amp; lanjut</button></p>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="center card hidden">
+  <h2>Login Admin</h2>
+  <p class="muted">Pakai user yang dibuat di Supabase &gt; Authentication &gt; Users.</p>
+  <label>Email</label><input id="lEmail" type="email" autocomplete="username">
+  <label>Password</label><input id="lPass" type="password" autocomplete="current-password">
+  <p><button id="lBtn">Masuk</button> <button class="sec" id="lReset">Ganti project</button></p>
+</div>
+
+<!-- APP -->
+<div id="app" class="wrap hidden">
+  <header>
+    <h2>Admin Portfolio</h2>
+    <div class="bar" style="margin:0"><span class="muted" id="who"></span><button class="sec" id="logout">Keluar</button></div>
+  </header>
+  <div class="tabs" id="tabs"></div>
+  <div class="card">
+    <div class="bar">
+      <h2 id="tTitle" style="font-size:18px"></h2>
+      <input class="grow" id="q" placeholder="Cari...">
+      <button id="bAdd">+ Tambah</button>
+      <button class="sec" id="bImport">Import JSON</button>
+      <button class="sec" id="bExport">Export JSON</button>
+    </div>
+    <div class="scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <p class="muted" id="empty"></p>
+  </div>
+</div>
+
+<!-- FORM DIALOG -->
+<dialog id="dlg">
+  <div class="dh"><b id="dTitle"></b><button class="sec" id="dClose">Tutup</button></div>
+  <div class="db" id="dBody"></div>
+  <div class="df"><button class="sec" id="dCancel">Batal</button><button id="dSave">Simpan</button></div>
+</dialog>
+
+<!-- IMPORT DIALOG -->
+<dialog id="imp">
+  <div class="dh"><b>Import JSON</b><button class="sec" id="iClose">Tutup</button></div>
+  <div class="db">
+    <p class="muted">Tempel JSON dengan format yang sama seperti constants.ts Anda (camelCase, mis. <code>badgeType</code>, <code>demoUrl</code>). Data di-upsert berdasarkan primary key.<br>
+    Cara mendapatkan JSON: di project Anda sementara tulis <code>console.log(JSON.stringify(PROJECTS))</code>, salin hasilnya dari console browser, lalu tempel di sini.</p>
+    <textarea id="iText" style="min-height:300px" placeholder='[{"id":"veronika","title":"...", "badgeType":"live", "tags":["ESP32"] }]'></textarea>
+  </div>
+  <div class="df"><button class="sec" id="iCancel">Batal</button><button id="iRun">Import</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+/* ================= KONFIGURASI TABEL ================= */
+// type: text | textarea | number | bool | select | list (array string, 1 baris = 1 item) | json
+const TABLES = {
+  projects: {
+    label: 'Projects', pk: 'id', order: 'sort_order',
+    cols: ['id','title','category','badge_type','period','sort_order'],
+    fields: [
+      {k:'id', t:'text', req:1, hint:'slug unik, mis. veronika'},
+      {k:'title', t:'text', req:1}, {k:'tagline', t:'text'},
+      {k:'category', t:'text', list:['VR / AR & 3D','IoT & Hardware','Web & Desktop','AI & Systems']},
+      {k:'badge', t:'text'},
+      {k:'badge_type', t:'select', opts:['live','metric','saas']},
+      {k:'period', t:'text'}, {k:'image', t:'text'},
+      {k:'tags', t:'list'}, {k:'metrics', t:'text'},
+      {k:'summary', t:'textarea'}, {k:'problem', t:'textarea'}, {k:'solution', t:'textarea'},
+      {k:'architecture', t:'list'}, {k:'demo_url', t:'text'},
+      {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  gallery_items: {
+    label: 'Gallery', pk: 'id', order: 'sort_order',
+    cols: ['id','title','category','aspect','year','sort_order'],
+    fields: [
+      {k:'id', t:'text', req:1}, {k:'title', t:'text', req:1}, {k:'category', t:'text'},
+      {k:'image', t:'text'}, {k:'caption', t:'textarea'},
+      {k:'aspect', t:'select', opts:['wide','square','tall']},
+      {k:'specs', t:'text'}, {k:'year', t:'text'}, {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  experiences: {
+    label: 'Experiences', pk: 'id', order: 'sort_order',
+    cols: ['id','role','company','period','is_current'],
+    fields: [
+      {k:'id', t:'text', req:1}, {k:'role', t:'text', req:1}, {k:'period', t:'text'},
+      {k:'company', t:'text'}, {k:'location', t:'text'}, {k:'type', t:'text'},
+      {k:'description', t:'textarea'}, {k:'bullet_points', t:'list'}, {k:'tags', t:'list'},
+      {k:'is_current', t:'bool'}, {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  stack_categories: {
+    label: 'Tech Stack', pk: 'id', order: 'sort_order',
+    cols: ['id','title','tier','color','sort_order'],
+    fields: [
+      {k:'id', t:'text', req:1, hint:'slug unik'}, {k:'title', t:'text', req:1}, {k:'tier', t:'text'},
+      {k:'color', t:'text', hint:'mis. #c084fc'},
+      {k:'skills', t:'json', hint:'[{"name":"...","description":"...","level":90}]'},
+      {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  profile: {
+    label: 'Profile', pk: 'id', order: 'id', single: true,
+    cols: ['id','name','title','email','location'],
+    fields: [
+      {k:'id', t:'number', def:1, req:1}, {k:'name', t:'text'}, {k:'title', t:'text'},
+      {k:'phone', t:'text'}, {k:'formatted_phone', t:'text'}, {k:'email', t:'text'},
+      {k:'location', t:'text'}, {k:'address', t:'text'}, {k:'summary', t:'textarea'}
+    ]
+  },
+  academic: {
+    label: 'Academic', pk: 'id', order: 'id', single: true,
+    cols: ['id','degree','institution','graduation'],
+    fields: [
+      {k:'id', t:'number', def:1, req:1}, {k:'degree', t:'text'}, {k:'institution', t:'text'},
+      {k:'graduation', t:'text'},
+      {k:'high_school', t:'json', hint:'{"name":"...","graduation":"..."}'},
+      {k:'organizations', t:'json', hint:'[{"role":"","period":"","organization":""}]'},
+      {k:'certifications', t:'json', hint:'[{"title":"","year":"","issuer":""}]'}
+    ]
+  },
+  social_links: {
+    label: 'Social Links', pk: 'name', order: 'sort_order',
+    cols: ['name','label','href','sort_order'],
+    fields: [
+      {k:'name', t:'text', req:1}, {k:'label', t:'text'}, {k:'href', t:'text'},
+      {k:'sort_order', t:'number', def:0}
+    ]
+  },
+  site_settings: {
+    label: 'Site Settings', pk: 'key', order: 'key',
+    cols: ['key','value'],
+    fields: [
+      {k:'key', t:'text', req:1, hint:'mis. hero_bg_image, avatar_image'},
+      {k:'value', t:'textarea'}
+    ]
+  }
+};
+
+/* ================= HELPER ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const camelToSnake = s => s.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+let toastTimer;
+function toast(msg, isErr){
+  const el = $('#toast'); el.textContent = msg; el.className = isErr ? 'err' : ''; el.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = 'none', isErr ? 6000 : 2500);
+}
+function show(id){ ['setup','login','app'].forEach(x => $('#'+x).classList.toggle('hidden', x !== id)); }
+
+/* ================= STATE ================= */
+let sb = null, cur = 'projects', rows = [], editIdx = null;
+
+/* ================= SETUP & AUTH ================= */
+function initClient(){
+  const url = localStorage.getItem('sb_url'), key = localStorage.getItem('sb_key');
+  if (!url || !key){ show('setup'); return; }
+  sb = supabase.createClient(url, key);
+  sb.auth.getSession().then(({data}) => data.session ? startApp(data.session.user) : show('login'));
+}
+$('#sSave').onclick = () => {
+  const u = $('#sUrl').value.trim(), k = $('#sKey').value.trim();
+  if (!u || !k) return toast('URL dan key wajib diisi', true);
+  localStorage.setItem('sb_url', u); localStorage.setItem('sb_key', k); initClient();
+};
+$('#lReset').onclick = () => { localStorage.removeItem('sb_url'); localStorage.removeItem('sb_key'); show('setup'); };
+$('#lBtn').onclick = async () => {
+  const btn = $('#lBtn'); btn.disabled = true;
+  const {data, error} = await sb.auth.signInWithPassword({email: $('#lEmail').value.trim(), password: $('#lPass').value});
+  btn.disabled = false;
+  if (error) return toast(error.message, true);
+  startApp(data.user);
+};
+$('#logout').onclick = async () => { await sb.auth.signOut(); show('login'); };
+
+function startApp(user){
+  $('#who').textContent = user.email;
+  show('app'); renderTabs(); load();
+}
+
+/* ================= TABS & LIST ================= */
+function renderTabs(){
+  $('#tabs').innerHTML = Object.entries(TABLES).map(([k,v]) =>
+    `<button data-t="${k}" class="${k===cur?'on':''}">${esc(v.label)}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { cur = b.dataset.t; $('#q').value=''; renderTabs(); load(); });
+}
+async function load(){
+  const cfg = TABLES[cur];
+  $('#tTitle').textContent = cfg.label;
+  $('#bAdd').classList.toggle('hidden', false);
+  let q = sb.from(cur).select('*').order(cfg.order, {ascending:true});
+  if (cfg.order !== cfg.pk) q = q.order(cfg.pk, {ascending:true});
+  const {data, error} = await q;
+  if (error){ toast(error.message, true); rows = []; } else rows = data || [];
+  renderList();
+}
+function cell(v){
+  if (v === null || v === undefined) return '<span class="muted">—</span>';
+  if (typeof v === 'boolean') return v ? '✓' : '—';
+  if (typeof v === 'object') v = JSON.stringify(v);
+  v = String(v); return esc(v.length > 70 ? v.slice(0,70) + '…' : v);
+}
+function renderList(){
+  const cfg = TABLES[cur], term = $('#q').value.trim().toLowerCase();
+  $('#thead').innerHTML = '<tr>' + cfg.cols.map(c => `<th>${esc(c)}</th>`).join('') + '<th></th></tr>';
+  const shown = rows.map((r,i) => ({r,i})).filter(({r}) => !term || JSON.stringify(r).toLowerCase().includes(term));
+  $('#tbody').innerHTML = shown.map(({r,i}) =>
+    '<tr>' + cfg.cols.map(c => `<td>${cell(r[c])}</td>`).join('') +
+    `<td class="act"><button class="sec" data-e="${i}">Edit</button><button class="del" data-d="${i}">Hapus</button></td></tr>`).join('');
+  $('#empty').textContent = shown.length ? '' : 'Belum ada data.';
+  $('#tbody').querySelectorAll('[data-e]').forEach(b => b.onclick = () => openForm(+b.dataset.e));
+  $('#tbody').querySelectorAll('[data-d]').forEach(b => b.onclick = () => del(+b.dataset.d));
+}
+$('#q').oninput = renderList;
+
+/* ================= FORM ================= */
+function fieldHtml(f, v, isEdit){
+  const id = 'f_' + f.k, ro = (isEdit && f.k === TABLES[cur].pk) ? 'readonly' : '';
+  let val = v;
+  if (val === undefined || val === null) val = f.def ?? (f.t==='list' ? [] : f.t==='json' ? (f.k==='high_school'?{}:[]) : '');
+  let input;
+  if (f.t === 'textarea') input = `<textarea id="${id}">${esc(val)}</textarea>`;
+  else if (f.t === 'list') input = `<textarea id="${id}" placeholder="satu item per baris">${esc((val||[]).join('\n'))}</textarea>`;
+  else if (f.t === 'json') input = `<textarea id="${id}" style="min-height:140px">${esc(JSON.stringify(val, null, 2))}</textarea>`;
+  else if (f.t === 'bool') input = `<input type="checkbox" id="${id}" ${val ? 'checked' : ''}>`;
+  else if (f.t === 'number') input = `<input type="number" id="${id}" value="${esc(val)}" ${ro}>`;
+  else if (f.t === 'select') input = `<select id="${id}"><option value="">—</option>${f.opts.map(o => `<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else input = `<input id="${id}" value="${esc(val)}" ${ro} ${f.list?`list="dl_${f.k}"`:''}>` +
+       (f.list ? `<datalist id="dl_${f.k}">${f.list.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>` : '');
+  return `<label for="${id}">${esc(f.k)}${f.req?' *':''}</label>${input}${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}`;
+}
+function openForm(i){
+  const cfg = TABLES[cur]; editIdx = i;
+  const row = i === null ? {} : rows[i];
+  $('#dTitle').textContent = (i === null ? 'Tambah ' : 'Edit ') + cfg.label;
+  $('#dBody').innerHTML = cfg.fields.map(f => fieldHtml(f, row[f.k], i !== null)).join('');
+  $('#dlg').showModal();
+}
+function collect(){
+  const out = {};
+  for (const f of TABLES[cur].fields){
+    const el = $('#f_' + f.k); let v;
+    if (f.t === 'bool') v = el.checked;
+    else if (f.t === 'number') v = el.value === '' ? null : Number(el.value);
+    else if (f.t === 'list') v = el.value.split('\n').map(s => s.trim()).filter(Boolean);
+    else if (f.t === 'json'){
+      try { v = JSON.parse(el.value || 'null'); }
+      catch(e){ throw new Error(`Field "${f.k}" bukan JSON valid: ${e.message}`); }
+    } else { v = el.value.trim(); if (v === '' && f.t !== 'text') v = null; }
+    if (f.req && (v === '' || v === null)) throw new Error(`Field "${f.k}" wajib diisi`);
+    out[f.k] = v;
+  }
+  return out;
+}
+$('#dSave').onclick = async () => {
+  let payload;
+  try { payload = collect(); } catch(e){ return toast(e.message, true); }
+  const cfg = TABLES[cur], btn = $('#dSave'); btn.disabled = true;
+  let res;
+  if (editIdx === null) res = await sb.from(cur).insert(payload);
+  else { const {[cfg.pk]: _pk, ...rest} = payload; res = await sb.from(cur).update(rest).eq(cfg.pk, rows[editIdx][cfg.pk]); }
+  btn.disabled = false;
+  if (res.error) return toast(res.error.message, true);
+  $('#dlg').close(); toast('Tersimpan'); load();
+};
+['#dClose','#dCancel'].forEach(s => $(s).onclick = () => $('#dlg').close());
+$('#bAdd').onclick = () => openForm(null);
+
+async function del(i){
+  const cfg = TABLES[cur], pkv = rows[i][cfg.pk];
+  if (!confirm(`Hapus "${pkv}"? Tidak bisa dibatalkan.`)) return;
+  const {error} = await sb.from(cur).delete().eq(cfg.pk, pkv);
+  if (error) return toast(error.message, true);
+  toast('Terhapus'); load();
+}
+
+/* ================= EXPORT / IMPORT ================= */
+$('#bExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(rows, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = cur + '.json'; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('#bImport').onclick = () => { $('#iText').value = ''; $('#imp').showModal(); };
+['#iClose','#iCancel'].forEach(s => $(s).onclick = () => $('#imp').close());
+$('#iRun').onclick = async () => {
+  const cfg = TABLES[cur];
+  let data;
+  try { data = JSON.parse($('#iText').value); } catch(e){ return toast('JSON tidak valid: ' + e.message, true); }
+  if (!Array.isArray(data)) data = [data];
+  const allowed = new Set(cfg.fields.map(f => f.k));
+  const items = data.map((raw, idx) => {
+    const o = {};
+    for (const [k,v] of Object.entries(raw)){ const sk = camelToSnake(k); if (allowed.has(sk)) o[sk] = v; }
+    if (cfg.single) o.id = 1;
+    if (!o[cfg.pk] && cur === 'stack_categories' && raw.title) o.id = slug(raw.title);
+    if (allowed.has('sort_order') && o.sort_order === undefined) o.sort_order = idx + 1;
+    return o;
+  });
+  const bad = items.findIndex(o => o[cfg.pk] === undefined || o[cfg.pk] === '');
+  if (bad >= 0) return toast(`Item #${bad+1} tidak punya "${cfg.pk}"`, true);
+  const btn = $('#iRun'); btn.disabled = true;
+  const {error} = await sb.from(cur).upsert(items, {onConflict: cfg.pk});
+  btn.disabled = false;
+  if (error) return toast(error.message, true);
+  $('#imp').close(); toast(`${items.length} data diimport`); load();
+};
+
+initClient();
+</script>
+</body>
+</html>
